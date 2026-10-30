@@ -1,5 +1,10 @@
-﻿using Llm;
+﻿using Llm.Modules;
+using System.Globalization;
 using TorchSharp;
+
+CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");
+torch.TensorStringStyle = TensorStringStyle.Numpy;
+Console.OutputEncoding = System.Text.Encoding.UTF8;
 
 var filePath = "the-veredict.txt";
 
@@ -15,29 +20,31 @@ if (!Path.Exists(filePath))
 
 var rawText = await File.ReadAllTextAsync(filePath);
 
-var vocabSize = 50257;
-var outputDim = 256;
-var tokenEmbeddingLayer = torch.nn.Embedding(vocabSize, outputDim);
-var maxLength = 4;
+//var vocabSize = 50257;
+//var outputDim = 256;
+//var tokenEmbeddingLayer = torch.nn.Embedding(vocabSize, outputDim);
+//var maxLength = 4;
 
-var dataloader = GPTDataLoaderFactory.CreateDataloaderV1(
-    rawText, batchSize: 8, maxLength: maxLength,
-    stride: maxLength, shuffle: false);
+//var dataloader = GPTDataLoaderFactory.CreateDataloaderV1(
+//    rawText, batchSize: 8, maxLength: maxLength,
+//    stride: maxLength, shuffle: false);
 
-var dataIter = dataloader.GetEnumerator();
-dataIter.MoveNext();
-var (inputs, targets) = (dataIter.Current["InputIds"], dataIter.Current["TargetIds"]);
-Console.WriteLine($"Token IDs:\n{inputs.ToPythonString<int>()}");
-Console.WriteLine($"\nInputs shape:\n{inputs.shape.ToPythonString()}");
 
-Console.WriteLine();
-var tokenEmbeddings = tokenEmbeddingLayer.call(inputs);
-Console.WriteLine(tokenEmbeddings.shape.ToPythonString());
+var inputs = torch.tensor(new float[,]
+    {{0.43f, 0.15f, 0.89f},  // Your     (x^1)
+     {0.55f, 0.87f, 0.66f},  // journey  (x^2)
+     {0.57f, 0.85f, 0.64f},  // starts   (x^3)
+     {0.22f, 0.58f, 0.33f},  // with     (x^4)
+     {0.77f, 0.25f, 0.10f},  // one      (x^5)
+     {0.05f, 0.80f, 0.55f}}  // step     (x^6)
+);
 
-var contextLength = maxLength;
-var posEmbeddingLayer = torch.nn.Embedding(contextLength, outputDim);
-var posEmbeddings = posEmbeddingLayer.call(torch.arange(contextLength));
-Console.WriteLine(posEmbeddings.shape.ToPythonString());
+var batch = torch.stack([inputs, inputs], dim: 0);
 
-var inputEmbeddings = tokenEmbeddings + posEmbeddings;
-Console.WriteLine(inputEmbeddings.shape.ToPythonString());
+torch.manual_seed(123);
+var (batchSize, contextLength, dIn) = (batch.shape[0], batch.shape[1], batch.shape[2]);
+var dOut = 2;
+var mha = new MultiHeadAttention(dIn, dOut, contextLength, 0.0, numHeads: 2);
+var contextVecs = mha.forward(batch);
+Console.WriteLine(contextVecs.str());
+Console.WriteLine($"context_vecs.shape: [{string.Join(", ", contextVecs.shape)}]");
