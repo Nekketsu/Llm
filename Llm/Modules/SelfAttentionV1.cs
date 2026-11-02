@@ -2,11 +2,20 @@
 
 namespace Llm.Modules;
 
-public class SelfAttentionV1(long dIn, long dOut) : torch.nn.Module<torch.Tensor, torch.Tensor>(nameof(SelfAttentionV1))
+public class SelfAttentionV1 : torch.nn.Module<torch.Tensor, torch.Tensor>
 {
-    private torch.Tensor wQuery = torch.nn.Parameter(torch.rand(dIn, dOut));
-    private torch.Tensor wKey = torch.nn.Parameter(torch.rand(dIn, dOut));
-    private torch.Tensor wValue = torch.nn.Parameter(torch.rand(dIn, dOut));
+    private torch.Tensor wQuery;
+    private torch.Tensor wKey;
+    private torch.Tensor wValue;
+
+    public SelfAttentionV1(long dIn, long dOut) : base(nameof(SelfAttentionV1))
+    {
+        wQuery = torch.nn.Parameter(torch.rand(dIn, dOut));
+        wKey = torch.nn.Parameter(torch.rand(dIn, dOut));
+        wValue = torch.nn.Parameter(torch.rand(dIn, dOut));
+
+        RegisterComponents();
+    }
 
     public override torch.Tensor forward(torch.Tensor x)
     {

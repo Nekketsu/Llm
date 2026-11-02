@@ -8,11 +8,11 @@ public class MultiHeadAttention : torch.nn.Module<torch.Tensor, torch.Tensor>
     public long DOut { get; }
     public long NumHeads { get; }
     public long HeadDim { get; }
-    public TorchSharp.Modules.Linear WQuery { get; }
-    public TorchSharp.Modules.Linear WKey { get; }
-    public TorchSharp.Modules.Linear WValue { get; }
-    public TorchSharp.Modules.Linear OutProj { get; }
-    public TorchSharp.Modules.Dropout Dropout { get; }
+    public TorchSharp.Modules.Linear WQuery { get; set; }
+    public TorchSharp.Modules.Linear WKey { get; set; }
+    public TorchSharp.Modules.Linear WValue { get; set; }
+    public TorchSharp.Modules.Linear OutProj { get; set; }
+    public TorchSharp.Modules.Dropout Dropout { get; set; }
     private torch.Tensor mask;
 
     public MultiHeadAttention(long dIn, long dOut, long contextLength, double dropout, int numHeads, bool qkvBias = false) : base(nameof(MultiHeadAttention))
@@ -29,6 +29,8 @@ public class MultiHeadAttention : torch.nn.Module<torch.Tensor, torch.Tensor>
         Dropout = torch.nn.Dropout(dropout);
         mask = torch.triu(torch.ones(contextLength, contextLength), diagonal: 1);
         register_buffer("mask", mask);
+
+        RegisterComponents();
     }
 
     public override torch.Tensor forward(torch.Tensor x)

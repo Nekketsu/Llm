@@ -2,10 +2,17 @@
 
 namespace Llm.Modules;
 
-public class MultiHeadAttentionWrapper(long dIn, long dOut, long contextLength, double dropout, int numHeads, bool qkvBias = false) : torch.nn.Module<torch.Tensor, torch.Tensor>(nameof(MultiHeadAttentionWrapper))
+public class MultiHeadAttentionWrapper : torch.nn.Module<torch.Tensor, torch.Tensor>
 {
-    private TorchSharp.Modules.ModuleList<CausalAttention> heads = torch.nn.ModuleList(
-        [.. Enumerable.Repeat(new CausalAttention(dIn, dOut, contextLength, dropout, qkvBias), numHeads)]);
+    private TorchSharp.Modules.ModuleList<CausalAttention> heads;
+
+    public MultiHeadAttentionWrapper(long dIn, long dOut, long contextLength, double dropout, int numHeads, bool qkvBias = false) : base(nameof(MultiHeadAttentionWrapper))
+    {
+        heads = torch.nn.ModuleList(
+            [.. Enumerable.Range(0, numHeads).Select(_ => new CausalAttention(dIn, dOut, contextLength, dropout, qkvBias))]);
+
+        RegisterComponents();
+    }
 
     public override torch.Tensor forward(torch.Tensor x)
     {

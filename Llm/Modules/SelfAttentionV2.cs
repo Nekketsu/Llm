@@ -2,11 +2,20 @@
 
 namespace Llm.Modules;
 
-public class SelfAttentionV2(long dIn, long dOut, bool qkvBias = false) : torch.nn.Module<torch.Tensor, torch.Tensor>(nameof(SelfAttentionV2))
+public class SelfAttentionV2 : torch.nn.Module<torch.Tensor, torch.Tensor>
 {
-    public TorchSharp.Modules.Linear WQuery { get; private set; } = torch.nn.Linear(dIn, dOut, hasBias: qkvBias);
-    public TorchSharp.Modules.Linear WKey { get; private set; } = torch.nn.Linear(dIn, dOut, hasBias: qkvBias);
-    public TorchSharp.Modules.Linear WValue { get; private set; } = torch.nn.Linear(dIn, dOut, hasBias: qkvBias);
+    public TorchSharp.Modules.Linear WQuery { get; private set; }
+    public TorchSharp.Modules.Linear WKey { get; private set; }
+    public TorchSharp.Modules.Linear WValue { get; private set; }
+
+    public SelfAttentionV2(long dIn, long dOut, bool qkvBias = false) : base(nameof(SelfAttentionV2))
+    {
+        WQuery = torch.nn.Linear(dIn, dOut, hasBias: qkvBias);
+        WKey = torch.nn.Linear(dIn, dOut, hasBias: qkvBias);
+        WValue = torch.nn.Linear(dIn, dOut, hasBias: qkvBias);
+
+        RegisterComponents();
+    }
 
     public override torch.Tensor forward(torch.Tensor x)
     {

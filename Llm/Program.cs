@@ -1,4 +1,5 @@
 ﻿using Llm.Modules;
+using Microsoft.ML.Tokenizers;
 using System.Globalization;
 using TorchSharp;
 
@@ -20,31 +21,75 @@ if (!Path.Exists(filePath))
 
 var rawText = await File.ReadAllTextAsync(filePath);
 
-//var vocabSize = 50257;
-//var outputDim = 256;
-//var tokenEmbeddingLayer = torch.nn.Embedding(vocabSize, outputDim);
-//var maxLength = 4;
+var gptConfig124M = new GptConfig
+{
+    VocabSize = 50257,     // Vocabulary size
+    ContextLength = 1024,  // Context lenght
+    EmbDim = 768,          // Embedding dimension
+    NHeads = 12,           // Number of attention heads
+    NLayers = 12,          // Number of layers
+    DropRate = 0.1,        // Dropout rate,
+    QkvBias = false        // Query-Key-Value bias
+};
 
-//var dataloader = GPTDataLoaderFactory.CreateDataloaderV1(
-//    rawText, batchSize: 8, maxLength: maxLength,
-//    stride: maxLength, shuffle: false);
-
-
-var inputs = torch.tensor(new float[,]
-    {{0.43f, 0.15f, 0.89f},  // Your     (x^1)
-     {0.55f, 0.87f, 0.66f},  // journey  (x^2)
-     {0.57f, 0.85f, 0.64f},  // starts   (x^3)
-     {0.22f, 0.58f, 0.33f},  // with     (x^4)
-     {0.77f, 0.25f, 0.10f},  // one      (x^5)
-     {0.05f, 0.80f, 0.55f}}  // step     (x^6)
-);
-
-var batch = torch.stack([inputs, inputs], dim: 0);
+var tokenizer = TiktokenTokenizer.CreateForModel("gpt2");
 
 torch.manual_seed(123);
-var (batchSize, contextLength, dIn) = (batch.shape[0], batch.shape[1], batch.shape[2]);
-var dOut = 2;
-var mha = new MultiHeadAttention(dIn, dOut, contextLength, 0.0, numHeads: 2);
-var contextVecs = mha.forward(batch);
-Console.WriteLine(contextVecs.str());
-Console.WriteLine($"context_vecs.shape: [{string.Join(", ", contextVecs.shape)}]");
+var model = new GPTModel(gptConfig124M);
+
+Console.WriteLine();
+var totalParams = model.parameters().Sum(p => p.numel());
+Console.WriteLine($"Total number of parameters: {totalParams}");
+
+Console.WriteLine();
+Console.WriteLine($"Token embedding layer shape: [{string.Join(", ", model.TokEmb.weight!.shape)}]");
+Console.WriteLine($"Output layer shape: [{string.Join(", ", model.OutHead.weight.shape)}]");
+
+Console.WriteLine();
+var totalParamsGpt = totalParams - model.OutHead.parameters().Sum(p => p.numel());
+Console.WriteLine($"Number of trainable parameters considering weight tying: {totalParamsGpt}");
+
+Console.WriteLine();
+var totalSizeBytes = totalParams * 4;
+var totalSizeMb = totalSizeBytes / (1024.0 * 1024.0);
+Console.WriteLine($"Total size of the model: {totalSizeMb:F2} MB");
+
+Console.WriteLine();
+var startContext = "Hello, I am";
+Console.WriteLine(startContext);
+var encoded = tokenizer.EncodeToIds(startContext);
+Console.WriteLine($"Encoded: [{string.Join(", ", encoded)}]");
+var encodedTensor = torch.tensor([.. encoded]).unsqueeze(0);
+Console.WriteLine($"Encoded tensor shape: [{string.Join(", ", encodedTensor.shape)}]");
+
+model.eval();
+var @out = GenerateTextSimple(
+    model: model,
+    idx: encodedTensor,
+    maxNewTokens: 6,
+    contextSize: gptConfig124M.ContextLength);
+Console.WriteLine($"Output: {@out.str()}");
+Console.WriteLine($"Output length: {@out[0].shape[0]}");
+
+var decodedText = tokenizer.Decode(@out.squeeze(0).data<long>().Select(i => (int)i));
+Console.WriteLine(decodedText);
+
+torch.Tensor GenerateTextSimple(GPTModel model, torch.Tensor idx, int maxNewTokens, int contextSize)
+{
+    torch.Tensor logits;
+
+    for (var i = 0; i < maxNewTokens; i++)
+    {
+        var idxCond = idx[.., ^contextSize..];
+        using (torch.no_grad())
+        {
+            logits = model.forward(idxCond);
+        }
+        logits = logits[.., ^1, ..];
+        var probas = torch.softmax(logits, dim: -1);
+        var idxNext = torch.argmax(probas, dim: -1, keepdim: true);
+        idx = torch.cat([idx, idxNext], dim: 1);
+    }
+
+    return idx;
+}

@@ -20,6 +20,8 @@ public class CausalAttention : torch.nn.Module<torch.Tensor, torch.Tensor>
         Dropout = torch.nn.Dropout(dropout);
         mask = torch.triu(torch.ones(contextLength, contextLength), diagonal: 1);
         register_buffer("mask", mask);
+
+        RegisterComponents();
     }
 
     public override torch.Tensor forward(torch.Tensor x)
