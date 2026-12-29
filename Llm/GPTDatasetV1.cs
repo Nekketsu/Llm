@@ -11,7 +11,7 @@ public class GPTDatasetV1 : Dataset
 
     public GPTDatasetV1(string text, Tokenizer tokenizer, int maxLength, int stride)
     {
-        var tokenIds = tokenizer.EncodeToIds(text).ToArray();
+        var tokenIds = tokenizer.EncodeToIds(text).Select(id => (long)id).ToArray();
 
         for (var i = 0; i < tokenIds.Length - maxLength; i += stride)
         {
